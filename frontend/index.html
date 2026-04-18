@@ -1,0 +1,254 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gyrkin Dynamics - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+</head>
+<body class="bg-base-100 text-base-content" x-data="dashboard()" x-init="init()">
+    
+    <div class="drawer lg:drawer-open">
+        <input id="my-drawer" type="checkbox" class="drawer-toggle" />
+        
+        <div class="drawer-content flex flex-col">
+            <div class="navbar bg-base-200">
+                <div class="flex-none">
+                    <label for="my-drawer" class="btn btn-square btn-ghost">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 stroke-current">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </label>
+                </div>
+                <div class="flex-1">
+                    <a class="btn btn-ghost text-xl">GYRKIN DYNAMICS</a>
+                </div>
+                <div class="flex-none">
+                    <span class="badge badge-success gap-2 p-3">
+                        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+                        EN VIVO
+                    </span>
+                </div>
+            </div>
+
+            <div class="p-6">
+                <h2 class="text-2xl font-bold mb-6">Dashboard de Control de Operaciones 2026</h2>
+                
+                <div class="tabs tabs-boxed bg-base-200 mb-6">
+                    <a class="tab" :class="activeTab === 'global' ? 'tab-active' : ''" @click="activeTab = 'global'; $nextTick(() => renderAllCharts())">📊 Info Global</a>
+                    <a class="tab" :class="activeTab === 'cnc' ? 'tab-active' : ''" @click="activeTab = 'cnc'; $nextTick(() => renderAllCharts())">⚙️ Área CNC</a>
+                    <a class="tab" :class="activeTab === '3d' ? 'tab-active' : ''" @click="activeTab = '3d'; $nextTick(() => renderAllCharts())">🖨️ Área 3D</a>
+                </div>
+
+                <div x-show="activeTab === 'global'" x-cloak>
+                    <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                        <div class="stat">
+                            <div class="stat-title">OEE Global</div>
+                            <div class="stat-value text-primary" x-text="metrics?.oee_global + '%'">--%</div>
+                            <div class="stat-desc">Eficiencia global</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">CNC (4)</div>
+                            <div class="stat-value text-orange-400" x-text="metrics?.oee_cnc + '%'">--%</div>
+                            <div class="stat-desc">Aluminio, Madera</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Impresoras 3D (8)</div>
+                            <div class="stat-value text-blue-400" x-text="metrics?.oee_3d + '%'">--%</div>
+                            <div class="stat-desc">PLA, PETG, ABS, TPU</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Total Desperdicio</div>
+                            <div class="stat-value text-warning" x-text="totalWaste + ' kg'">-- kg</div>
+                            <div class="stat-desc">Material procesado</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Comparativa OEE por Área</h3>
+                                <div class="h-64"><canvas id="globalComparisonChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Distribución de Desperdicio</h3>
+                                <div class="h-64"><canvas id="globalWasteChart"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-base-200 shadow-xl mt-6">
+                        <div class="card-body">
+                            <h3 class="card-title">Todas las Máquinas</h3>
+                            <div class="overflow-x-auto">
+                                <table class="table">
+                                    <thead>
+                                        <tr><th>Tipo</th><th>Máquina</th><th>OEE</th><th>Estado</th><th>Insumo</th></tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="machine in metrics?.machines?.cnc" :key="machine.name">
+                                            <tr class="hover">
+                                                <td><span class="badge badge-warning">CNC</span></td>
+                                                <td x-text="machine.name"></td>
+                                                <td><progress class="progress progress-warning w-24" :value="machine.oee" max="100"></progress><span class="ml-2" x-text="machine.oee + '%'"></span></td>
+                                                <td><span class="badge badge-sm" :class="machine.oee >= 90 ? 'badge-success' : machine.oee >= 80 ? 'badge-warning' : 'badge-error'" x-text="machine.oee >= 90 ? 'Óptimo' : machine.oee >= 80 ? 'Regular' : 'Crítico'"></span></td>
+                                                <td>Aluminio, Madera</td>
+                                            </tr>
+                                        </template>
+                                        <template x-for="machine in metrics?.machines?.['3d']" :key="machine.name">
+                                            <tr class="hover">
+                                                <td><span class="badge badge-info">3D</span></td>
+                                                <td x-text="machine.name"></td>
+                                                <td><progress class="progress progress-info w-24" :value="machine.oee" max="100"></progress><span class="ml-2" x-text="machine.oee + '%'"></span></td>
+                                                <td><span class="badge badge-sm" :class="machine.oee >= 90 ? 'badge-success' : machine.oee >= 80 ? 'badge-warning' : 'badge-error'" x-text="machine.oee >= 90 ? 'Óptimo' : machine.oee >= 80 ? 'Regular' : 'Crítico'"></span></td>
+                                                <td>PLA, PETG, ABS, TPU</td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'cnc'" x-cloak>
+                    <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                        <div class="stat">
+                            <div class="stat-title">OEE CNC</div>
+                            <div class="stat-value text-orange-400" x-text="metrics?.oee_cnc + '%'">--%</div>
+                            <div class="stat-desc">4 Máquinas CNC</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Total Desperdicio CNC</div>
+                            <div class="stat-value text-warning" x-text="cncWasteTotal + ' kg'">-- kg</div>
+                            <div class="stat-desc">Aluminio + Madera</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Críticas</div>
+                            <div class="stat-value text-error" x-text="cncCriticalCount">--</div>
+                            <div class="stat-desc">OEE &lt; 80%</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body"><h3 class="card-title text-sm">OEE CNC</h3><div class="h-40 flex items-center justify-center"><canvas id="cncGaugeChart"></canvas></div></div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body"><h3 class="card-title text-sm">Desperdicio por Material</h3><div class="h-40 flex items-center justify-center"><canvas id="cncWasteChart"></canvas></div></div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body"><h3 class="card-title text-sm">Eficiencia por Máquina</h3><div class="h-40 flex items-center justify-center"><canvas id="cncBarChart"></canvas></div></div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-base-200 shadow-xl">
+                        <div class="card-body">
+                            <h3 class="card-title">Insumos CNC: <span class="badge badge-warning">Aluminio</span><span class="badge badge-warning">Madera</span></h3>
+                            <div class="overflow-x-auto">
+                                <table class="table table-zebra">
+                                    <thead><tr><th>Máquina</th><th>OEE</th><th>Estado</th><th>Recomendación</th></tr></thead>
+                                    <tbody>
+                                        <template x-for="machine in metrics?.machines?.cnc" :key="machine.name">
+                                            <tr>
+                                                <td class="font-bold" x-text="machine.name"></td>
+                                                <td><progress class="progress progress-warning w-32" :class="machine.oee < 80 ? 'progress-error' : machine.oee >= 90 ? 'progress-success' : ''" :value="machine.oee" max="100"></progress><span class="ml-2 font-bold" x-text="machine.oee + '%'"></span></td>
+                                                <td><span class="badge" :class="machine.oee >= 90 ? 'badge-success' : machine.oee >= 80 ? 'badge-warning' : 'badge-error'" x-text="machine.oee >= 90 ? 'Óptimo' : machine.oee >= 80 ? 'Regular' : 'Crítico'"></span></td>
+                                                <td><span x-text="machine.oee < 80 ? '⚠️ Auditoría técnica' : '✓ Mantener operación'"></span></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === '3d'" x-cloak>
+                    <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                        <div class="stat">
+                            <div class="stat-title">OEE Impresoras 3D</div>
+                            <div class="stat-value text-blue-400" x-text="metrics?.oee_3d + '%'">--%</div>
+                            <div class="stat-desc">8 Impresoras 3D</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Total Desperdicio 3D</div>
+                            <div class="stat-value text-warning" x-text="print3dWasteTotal + ' kg'">-- kg</div>
+                            <div class="stat-desc">PLA + PETG + ABS + TPU</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Críticas</div>
+                            <div class="stat-value text-error" x-text="print3dCriticalCount">--</div>
+                            <div class="stat-desc">OEE &lt; 80%</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body"><h3 class="card-title text-sm">OEE 3D</h3><div class="h-40 flex items-center justify-center"><canvas id="print3dGaugeChart"></canvas></div></div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body"><h3 class="card-title text-sm">Desperdicio por Material</h3><div class="h-40 flex items-center justify-align-center"><canvas id="print3dWasteChart"></canvas></div></div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body"><h3 class="card-title text-sm">Eficiencia por Máquina</h3><div class="h-40 flex items-center justify-center"><canvas id="print3dBarChart"></canvas></div></div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-base-200 shadow-xl">
+                        <div class="card-body">
+                            <h3 class="card-title">Insumos 3D: <span class="badge badge-info">PLA</span><span class="badge badge-info">PETG</span><span class="badge badge-info">ABS</span><span class="badge badge-info">TPU</span></h3>
+                            <div class="overflow-x-auto">
+                                <table class="table table-zebra">
+                                    <thead><tr><th>Máquina</th><th>OEE</th><th>Estado</th><th>Recomendación</th></tr></thead>
+                                    <tbody>
+                                        <template x-for="machine in metrics?.machines?.['3d']" :key="machine.name">
+                                            <tr>
+                                                <td class="font-bold" x-text="machine.name"></td>
+                                                <td><progress class="progress progress-info w-32" :class="machine.oee < 80 ? 'progress-error' : machine.oee >= 90 ? 'progress-success' : ''" :value="machine.oee" max="100"></progress><span class="ml-2 font-bold" x-text="machine.oee + '%'"></span></td>
+                                                <td><span class="badge" :class="machine.oee >= 90 ? 'badge-success' : machine.oee >= 80 ? 'badge-warning' : 'badge-error'" x-text="machine.oee >= 90 ? 'Óptimo' : machine.oee >= 80 ? 'Regular' : 'Crítico'"></span></td>
+                                                <td><span x-text="machine.oee < 80 ? '⚠️ Auditoría técnica' : '✓ Mantener operación'"></span></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <template x-if="criticalMachines.length > 0">
+                    <div class="alert alert-error mt-6">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="stroke-current shrink-0 h-6 w-6" fill="none" viewBox="0 0 24 24">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                        </svg>
+                        <span><strong>Alerta:</strong> <template x-for="(m, i) in criticalMachines"><span><span x-text="m.name"></span> (<span x-text="m.oee"></span>%)<span x-if="i < criticalMachines.length - 1">, </span></span></template> - Requieren auditoría técnica</span>
+                    </div>
+                </template>
+            </div>
+        </div>
+
+        <div class="drawer-side">
+            <label for="my-drawer" class="drawer-overlay"></label>
+            <ul class="menu p-4 w-80 min-h-full bg-base-200 text-base-content">
+                <li class="menu-title"><span>Menú</span></li>
+                <li><a class="active">📊 Dashboard</a></li>
+                <li><a>⚙️ Máquinas</a></li>
+                <li><a>📈 Producción</a></li>
+                <li><a>📄 Reportes</a></li>
+                <li class="menu-title mt-4"><span>Información</span></li>
+                <li><a>ℹ️ Sobre Gyrkin</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js" defer></script>
+    <script src="/src/js/dashboard.js"></script>
+</body>
+</html>

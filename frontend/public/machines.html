@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gyrkin Dynamics - Máquinas</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+</head>
+<body class="bg-base-100 text-base-content" x-data="machinesPage()" x-init="init()">
+    
+    <div class="drawer lg:drawer-open">
+        <input id="my-drawer" type="checkbox" class="drawer-toggle" />
+        
+        <div class="drawer-content flex flex-col">
+            <div class="navbar bg-base-200">
+                <div class="flex-none">
+                    <label for="my-drawer" class="btn btn-square btn-ghost">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 stroke-current">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </label>
+                </div>
+                <div class="flex-1">
+                    <a class="btn btn-ghost text-xl" href="index.html">GYRKIN DYNAMICS</a>
+                </div>
+                <div class="flex-none">
+                    <span class="badge badge-success gap-2 p-3">
+                        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+                        EN VIVO
+                    </span>
+                </div>
+            </div>
+
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">Gestión de Máquinas - Órdenes y Desperdicio</h2>
+                    <a href="index.html" class="btn btn-primary btn-sm">← Volver al Dashboard</a>
+                </div>
+
+                <div class="flex gap-4 mb-6">
+                    <select class="select select-bordered" x-model="filterType" @change="filterMachines()">
+                        <option value="all">Todos los tipos</option>
+                        <option value="CNC">CNC</option>
+                        <option value="3D">Impresoras 3D</option>
+                    </select>
+                </div>
+
+                <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                    <div class="stat">
+                        <div class="stat-title">Total Máquinas</div>
+                        <div class="stat-value" x-text="machines?.length || 0">--</div>
+                        <div class="stat-desc">CNC + Impresoras 3D</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-title">Total Desperdicio</div>
+                        <div class="stat-value text-warning" x-text="totalWasteKg + ' kg'">-- kg</div>
+                        <div class="stat-desc">Todas las máquinas</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-title">Costo Total Desperdicio</div>
+                        <div class="stat-value text-error" x-text="'$' + totalWasteCost.toLocaleString()">--</div>
+                        <div class="stat-desc">MXN acumulado</div>
+                    </div>
+                    <div class="stat">
+                        <div class="stat-title">Total Órdenes</div>
+                        <div class="stat-value text-info" x-text="totalOrders">--</div>
+                        <div class="stat-desc">Órdenes procesadas</div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-4 mb-6">
+                    <template x-for="machine in filteredMachines" :key="machine.id">
+                        <div class="card bg-base-200 shadow-xl cursor-pointer hover:ring hover:ring-primary transition-all" @click="selectMachine(machine)">
+                            <div class="card-body">
+                                <div class="flex justify-between items-center">
+                                    <h3 class="card-title text-lg" x-text="machine.name"></h3>
+                                    <span class="badge" :class="machine.type === 'CNC' ? 'badge-warning' : 'badge-info'" x-text="machine.type"></span>
+                                </div>
+                                <div class="flex items-center gap-2 mt-2">
+                                    <span class="text-sm">OEE:</span>
+                                    <progress class="progress flex-1" :class="machine.oee >= 90 ? 'progress-success' : machine.oee >= 80 ? 'progress-warning' : 'progress-error'" :value="machine.oee" max="100"></progress>
+                                    <span class="text-sm font-bold" x-text="machine.oee + '%'"></span>
+                                </div>
+                                <div class="divider"></div>
+                                <div class="text-sm">
+                                    <div class="flex justify-between">
+                                        <span class="text-base-content/70">Desperdicio:</span>
+                                        <span class="font-bold text-warning" x-text="machine.total_waste_kg + ' kg'"></span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-base-content/70">Costo:</span>
+                                        <span class="font-bold text-error" x-text="'$' + machine.total_waste_cost.toLocaleString()"></span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span class="text-base-content/70">Órdenes:</span>
+                                        <span class="font-bold" x-text="machine.orders_count"></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </template>
+                </div>
+
+                <div x-show="selectedMachine" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" @click.self="selectedMachine = null">
+                    <div class="bg-base-100 rounded-lg p-6 w-full max-w-6xl max-h-[90vh] overflow-y-auto">
+                        <div class="flex justify-between items-center mb-6">
+                            <div>
+                                <h3 class="text-2xl font-bold" x-text="selectedMachine?.name"></h3>
+                                <span class="badge badge-lg" :class="selectedMachine?.type === 'CNC' ? 'badge-warning' : 'badge-info'" x-text="selectedMachine?.type"></span>
+                            </div>
+                            <button class="btn btn-sm btn-circle btn-ghost" @click="selectedMachine = null">✕</button>
+                        </div>
+
+                        <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                            <div class="stat">
+                                <div class="stat-title">OEE</div>
+                                <div class="stat-value" :class="selectedMachine?.oee >= 90 ? 'text-success' : selectedMachine?.oee >= 80 ? 'text-warning' : 'text-error'" x-text="selectedMachine?.oee + '%'">--%</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">Total Desperdicio</div>
+                                <div class="stat-value text-warning" x-text="selectedMachine?.total_waste_kg + ' kg'">-- kg</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">Costo Desperdicio</div>
+                                <div class="stat-value text-error" x-text="'$' + (selectedMachine?.total_waste_cost || 0).toLocaleString()">--</div>
+                            </div>
+                            <div class="stat">
+                                <div class="stat-title">Órdenes</div>
+                                <div class="stat-value text-info" x-text="selectedMachine?.orders_count">--</div>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
+                            <div class="card bg-base-200 shadow-xl">
+                                <div class="card-body">
+                                    <h3 class="card-title">Desperdicio por Material</h3>
+                                    <div class="h-64"><canvas id="wasteByMaterialChart"></canvas></div>
+                                </div>
+                            </div>
+                            <div class="card bg-base-200 shadow-xl">
+                                <div class="card-body">
+                                    <h3 class="card-title">Costo por Material</h3>
+                                    <div class="h-64"><canvas id="costByMaterialChart"></canvas></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Detalle de Desperdicio por Material</h3>
+                                <div class="overflow-x-auto">
+                                    <table class="table">
+                                        <thead>
+                                            <tr><th>Material</th><th>Desperdicio (kg)</th><th>Costo Total (MXN)</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="wm in selectedMachine?.waste_by_material" :key="wm.material">
+                                                <tr>
+                                                    <td class="font-bold" x-text="wm.material"></td>
+                                                    <td><span class="text-warning font-bold" x-text="wm.kg + ' kg'"></span></td>
+                                                    <td><span class="text-error font-bold" x-text="'$' + wm.cost.toLocaleString()"></span></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card bg-base-200 shadow-xl mt-6">
+                            <div class="card-body">
+                                <h3 class="card-title">Órdenes Recientes</h3>
+                                <div class="overflow-x-auto">
+                                    <table class="table table-zebra">
+                                        <thead>
+                                            <tr>
+                                                <th># Orden</th><th>Cliente</th><th>Material</th><th>Cantidad</th>
+                                                <th>Desperdicio</th><th>Costo Desperdicio</th><th>Estado</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="order in machineOrders" :key="order.id">
+                                                <tr>
+                                                    <td class="font-mono text-sm" x-text="order.order_number"></td>
+                                                    <td x-text="order.customer"></td>
+                                                    <td x-text="order.material"></td>
+                                                    <td x-text="order.quantity.toFixed(1)"></td>
+                                                    <td><span class="text-warning" x-text="order.waste_kg.toFixed(2) + ' kg'"></span></td>
+                                                    <td><span class="text-error" x-text="'$' + order.waste_cost.toLocaleString()"></span></td>
+                                                    <td><span class="badge" :class="order.status === 'completed' ? 'badge-success' : 'badge-warning'" x-text="order.status"></span></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="drawer-side">
+            <label for="my-drawer" class="drawer-overlay"></label>
+            <ul class="menu p-4 w-80 min-h-full bg-base-200 text-base-content">
+                <li class="menu-title"><span>Menú</span></li>
+                <li><a href="/">📊 Dashboard</a></li>
+                <li><a class="active">⚙️ Máquinas</a></li>
+                <li><a href="/production">📈 Producción</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+const API_URL = 'http://127.0.0.1:8080';
+
+const MATERIAL_COSTS = {
+    "Aluminio 6061": 220,
+    "Madera MDF": 25,
+    "Madera Solida": 45,
+    "Acrilico": 180,
+    "PLA": 400,
+    "PETG": 500,
+    "ABS": 420,
+    "TPU": 600
+};
+
+function machinesPage() {
+    return {
+        machines: null,
+        filteredMachines: [],
+        selectedMachine: null,
+        machineOrders: [],
+        filterType: 'all',
+        charts: {},
+        
+        async init() {
+            await this.fetchMachines();
+        },
+        
+        async fetchMachines() {
+            try {
+                const response = await fetch(`${API_URL}/api/machines`);
+                this.machines = await response.json();
+                this.filterMachines();
+            } catch (error) {
+                console.error('Error fetching machines:', error);
+            }
+        },
+        
+        filterMachines() {
+            this.filteredMachines = this.machines.filter(m => {
+                return this.filterType === 'all' || m.type === this.filterType;
+            });
+        },
+        
+        get totalWasteKg() {
+            if (!this.machines) return 0;
+            return this.machines.reduce((sum, m) => sum + m.total_waste_kg, 0).toFixed(1);
+        },
+        
+        get totalWasteCost() {
+            if (!this.machines) return 0;
+            return Math.round(this.machines.reduce((sum, m) => sum + m.total_waste_cost, 0));
+        },
+        
+        get totalOrders() {
+            if (!this.machines) return 0;
+            return this.machines.reduce((sum, m) => sum + m.orders_count, 0);
+        },
+        
+        async selectMachine(machine) {
+            this.selectedMachine = machine;
+            await this.fetchMachineOrders(machine.id);
+            this.$nextTick(() => {
+                setTimeout(() => this.renderDetailCharts(), 100);
+            });
+        },
+        
+        async fetchMachineOrders(machineId) {
+            try {
+                const response = await fetch(`${API_URL}/api/machines/${machineId}`);
+                const data = await response.json();
+                this.machineOrders = data.orders || [];
+            } catch (error) {
+                console.error('Error fetching machine orders:', error);
+                this.machineOrders = [];
+            }
+        },
+        
+        renderDetailCharts() {
+            if (!this.selectedMachine) return;
+            this.renderWasteByMaterialChart();
+            this.renderCostByMaterialChart();
+        },
+        
+        renderWasteByMaterialChart() {
+            const ctx = document.getElementById('wasteByMaterialChart');
+            if (!ctx) return;
+            if (this.charts.wasteByMaterial) this.charts.wasteByMaterial.destroy();
+            
+            const wasteData = this.selectedMachine.waste_by_material || [];
+            const colors = ['#f97316', '#3b82f6', '#22c55e', '#eab308', '#ef4444', '#a855f7'];
+            
+            this.charts.wasteByMaterial = new Chart(ctx.getContext('2d'), {
+                type: 'bar',
+                data: {
+                    labels: wasteData.map(w => w.material),
+                    datasets: [{
+                        label: 'Desperdicio (kg)',
+                        data: wasteData.map(w => w.kg),
+                        backgroundColor: colors.slice(0, wasteData.length),
+                        borderRadius: 6
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { display: false } },
+                    scales: {
+                        y: { ticks: { color: '#8b949e' }, grid: { color: '#30363d' } },
+                        x: { ticks: { color: '#8b949e' }, grid: { display: false } }
+                    }
+                }
+            });
+        },
+        
+        renderCostByMaterialChart() {
+            const ctx = document.getElementById('costByMaterialChart');
+            if (!ctx) return;
+            if (this.charts.costByMaterial) this.charts.costByMaterial.destroy();
+            
+            const wasteData = this.selectedMachine.waste_by_material || [];
+            const colors = ['#f97316', '#3b82f6', '#22c55e', '#eab308', '#ef4444', '#a855f7'];
+            
+            this.charts.costByMaterial = new Chart(ctx.getContext('2d'), {
+                type: 'doughnut',
+                data: {
+                    labels: wasteData.map(w => w.material),
+                    datasets: [{
+                        data: wasteData.map(w => w.cost),
+                        backgroundColor: colors.slice(0, wasteData.length),
+                        borderWidth: 0
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } }
+                }
+            });
+        }
+    };
+}
+    </script>
+</body>
+</html>

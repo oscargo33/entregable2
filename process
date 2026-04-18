@@ -1,0 +1,31 @@
+graph TD
+    %% Inicio y ERP
+    Start((INICIO)) --> Odoo[Recibir Orden de Producción - Odoo]
+    Odoo --> Extract[Extraer Material, Dimensiones y Cantidad]
+    Extract --> Estimate[Calcular Material Estimado - G-Code]
+    
+    %% Integración MVP
+    Estimate --> FastAPI[Enviar datos a FastAPI / Inserción en SQLite]
+    
+    %% Fase de Mockups
+    FastAPI --> M1[Ejecutar Mockup 1: Tolerancias]
+    M1 --> M2[Ejecutar Mockup 2: Materiales]
+    M2 --> Measure[Medir Desperdicio Real Acumulado]
+    
+    %% Analítica y Decisión
+    Measure --> Analytics{¿Ratio Eficiencia > 15%?}
+    
+    Analytics -- SÍ --> Alert[Alerta: Reajustar Parámetros de Máquina]
+    Alert --> M1
+    
+    Analytics -- NO --> Production[Producción Final de Lote]
+    
+    %% Cierre
+    Production --> Weight[Pesar Scrap Final y Registrar en SQLite]
+    Weight --> Finish[Actualizar Odoo y Generar Reporte Pandas]
+    Finish --> End((FIN))
+
+    %% Estilos
+    style FastAPI fill:#f96,stroke:#333,stroke-width:2px
+    style Analytics fill:#fff4dd,stroke:#d4a017,stroke-width:2px
+    style Odoo fill:#714B67,color:#fff

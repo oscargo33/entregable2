@@ -1,0 +1,449 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gyrkin Dynamics - Dashboard</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+</head>
+<body class="bg-base-100 text-base-content" x-data="dashboard()" x-init="init()">
+    
+    <div class="drawer lg:drawer-open">
+        <input id="my-drawer" type="checkbox" class="drawer-toggle" />
+        
+        <div class="drawer-content flex flex-col">
+            <div class="navbar bg-base-200">
+                <div class="flex-none">
+                    <label for="my-drawer" class="btn btn-square btn-ghost">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 stroke-current">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </label>
+                </div>
+                <div class="flex-1">
+                    <a class="btn btn-ghost text-xl" href="/">GYRKIN DYNAMICS</a>
+                </div>
+                <div class="flex-none">
+                    <span class="badge badge-success gap-2 p-3">
+                        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+                        EN VIVO
+                    </span>
+                </div>
+            </div>
+
+            <div class="p-6">
+                <h2 class="text-2xl font-bold mb-6">Dashboard de Control de Operaciones 2026</h2>
+                
+                <div class="tabs tabs-boxed bg-base-200 mb-6">
+                    <a class="tab" :class="activeTab === 'global' ? 'tab-active' : ''" @click="activeTab = 'global'; $nextTick(() => renderAllCharts())">📊 Info Global</a>
+                    <a class="tab" :class="activeTab === 'cnc' ? 'tab-active' : ''" @click="activeTab = 'cnc'; $nextTick(() => renderAllCharts())">⚙️ Área CNC</a>
+                    <a class="tab" :class="activeTab === '3d' ? 'tab-active' : ''" @click="activeTab = '3d'; $nextTick(() => renderAllCharts())">🖨️ Área 3D</a>
+                </div>
+
+                <div x-show="activeTab === 'global'" x-cloak>
+<div class="stats stats-vertical lg:stats-horizontal shadow mb-2 w-full">
+                        <div class="stat">
+                            <div class="stat-title">OEE Global <span class="text-xs text-base-content/50" title="OEE = Overall Equipment Effectiveness">(?)</span></div>
+                            <div class="stat-value text-primary" x-text="metrics?.oee_global + '%'">--%</div>
+                            <div class="stat-desc">Eficiencia global</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">CNC (4)</div>
+                            <div class="stat-value text-orange-400" x-text="metrics?.oee_cnc + '%'">--%</div>
+                            <div class="stat-desc">Aluminio, Madera</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Impresoras 3D (8)</div>
+                            <div class="stat-value text-blue-400" x-text="metrics?.oee_3d + '%'">--%</div>
+                            <div class="stat-desc">PLA, PETG, ABS, TPU</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Total Desperdicio</div>
+                            <div class="stat-value text-warning" x-text="metrics?.production?.total_waste_kg + ' kg'">-- kg</div>
+                            <div class="stat-desc">Material procesado</div>
+                        </div>
+                    </div>
+                    
+                    <div class="text-xs text-base-content/50 mb-4 ml-1">
+                        OEE = Overall Equipment Effectiveness
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 mb-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Comparativa OEE por Área</h3>
+                                <div class="h-64"><canvas id="oeeComparisonChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Distribución de Desperdicio</h3>
+                                <div class="h-64"><canvas id="wasteDistributionChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Estado de Órdenes</h3>
+                                <div class="h-64"><canvas id="ordersStatusChart"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="card bg-base-200 shadow-xl mb-6">
+                        <div class="card-body">
+                            <h3 class="card-title">Órdenes de Manufactura</h3>
+                            <div class="overflow-x-auto">
+                                <table class="table table-sm">
+                                    <thead>
+                                        <tr>
+                                            <th># Orden</th>
+                                            <th>Fecha</th>
+                                            <th>Cliente</th>
+                                            <th>Máquina</th>
+                                            <th>Tipo</th>
+                                            <th>Insumo</th>
+                                            <th>Cantidad</th>
+                                            <th>OEE</th>
+                                            <th>Estado</th>
+                                        </tr>
+                                    </thead>
+                                    <tbody>
+                                        <template x-for="o in orders" :key="o.id">
+                                            <tr>
+                                                <td class="font-mono text-xs" x-text="o.order_number"></td>
+                                                <td class="text-xs" x-text="o.created_at"></td>
+                                                <td class="text-xs" x-text="o.customer"></td>
+                                                <td><span class="badge badge-sm" :class="o.machine_type === 'CNC' ? 'badge-warning' : 'badge-info'" x-text="o.machine_name"></span></td>
+                                                <td class="text-xs" x-text="o.machine_type"></td>
+                                                <td class="text-xs" x-text="o.material_name"></td>
+                                                <td class="text-xs" x-text="o.quantity"></td>
+                                                <td>
+                                                    <div class="flex items-center gap-1">
+                                                        <progress class="progress progress-xs flex-1" :class="o.oee >= 90 ? 'progress-success' : o.oee >= 80 ? 'progress-warning' : 'progress-error'" :value="o.oee" max="100"></progress>
+                                                        <span class="text-xs" x-text="o.oee + '%'"></span>
+                                                    </div>
+                                                </td>
+                                                <td><span class="badge badge-sm" :class="o.status === 'completed' ? 'badge-success' : o.status === 'in_progress' ? 'badge-warning' : 'badge-info'" x-text="o.status === 'completed' ? 'Completada' : o.status === 'in_progress' ? 'En Proceso' : 'Pendiente'"></span></td>
+                                            </tr>
+                                        </template>
+                                    </tbody>
+                                </table>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'cnc'" x-cloak>
+                    <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                        <div class="stat">
+                            <div class="stat-title">OEE Área CNC</div>
+                            <div class="stat-value text-orange-400" x-text="metrics?.oee_cnc + '%'">--%</div>
+                            <div class="stat-desc">Promedio 4 máquinas</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Desperdicio CNC</div>
+                            <div class="stat-value text-warning" x-text="metrics?.waste?.cnc?.reduce((sum, w) => sum + w.kg, 0).toFixed(1) + ' kg'">-- kg</div>
+                            <div class="stat-desc">Último registro</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Disponibilidad</div>
+                            <div class="stat-value text-info" x-text="metrics?.oee_components?.availability + '%'">--%</div>
+                            <div class="stat-desc">Tiempo operacion</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Calidad</div>
+                            <div class="stat-value text-success" x-text="metrics?.oee_components?.quality + '%'">--%</div>
+                            <div class="stat-desc">Piezas buenas</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">OEE por Máquina CNC</h3>
+                                <div class="h-64"><canvas id="cncOeeChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Desperdicio por Material CNC</h3>
+                                <div class="h-64"><canvas id="cncWasteChart"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === '3d'" x-cloak>
+                    <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                        <div class="stat">
+                            <div class="stat-title">OEE Área 3D</div>
+                            <div class="stat-value text-blue-400" x-text="metrics?.oee_3d + '%'">--%</div>
+                            <div class="stat-desc">Promedio 8 impresoras</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Desperdicio 3D</div>
+                            <div class="stat-value text-warning" x-text="metrics?.waste?.['3d']?.reduce((sum, w) => sum + w.kg, 0).toFixed(1) + ' kg'">-- kg</div>
+                            <div class="stat-desc">Último registro</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Rendimiento</div>
+                            <div class="stat-value text-info" x-text="metrics?.oee_components?.performance + '%'">--%</div>
+                            <div class="stat-desc">Velocidad vs diseño</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Calidad</div>
+                            <div class="stat-value text-success" x-text="metrics?.oee_components?.quality + '%'">--%</div>
+                            <div class="stat-desc">Piezas buenas</div>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">OEE por Impresora 3D</h3>
+                                <div class="h-64"><canvas id="3dOeeChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Desperdicio por Material 3D</h3>
+                                <div class="h-64"><canvas id="3dWasteChart"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="drawer-side">
+            <label for="my-drawer" class="drawer-overlay"></label>
+            <ul class="menu p-4 w-80 min-h-full bg-base-200 text-base-content">
+                <li class="menu-title"><span>Menú</span></li>
+                <li><a class="active">📊 Dashboard</a></li>
+                <li><a href="/machines">⚙️ Máquinas</a></li>
+                <li><a href="/production">📈 Producción</a></li>
+                <li><a>📄 Reportes</a></li>
+                <li class="menu-title mt-4"><span>Información</span></li>
+                <li><a>ℹ️ Sobre Gyrkin</a></li>
+                
+                <template x-if="criticalMachines.length > 0 || criticalOrders.length > 0">
+                    <div class="mt-4">
+                        <li class="menu-title"><span class="text-error">⚠️ Alertas</span></li>
+                        <template x-for="m in criticalMachines" :key="m.name">
+                            <li>
+                                <a class="text-warning text-sm">
+                                    <span class="badge badge-error badge-xs mr-1">!</span>
+                                    <span x-text="m.name + ' OEE ' + m.oee + '%'"></span>
+                                </a>
+                            </li>
+                        </template>
+                        <template x-for="o in criticalOrders.slice(0, 5)" :key="o.id">
+                            <li>
+                                <a class="text-warning text-sm">
+                                    <span class="badge badge-error badge-xs mr-1">!</span>
+                                    <span x-text="o.order_number + ' ' + o.oee + '%'"></span>
+                                </a>
+                            </li>
+                        </template>
+                    </div>
+                </template>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+const API_URL = 'http://127.0.0.1:8080';
+
+function dashboard() {
+    return {
+        metrics: null,
+        orders: [],
+        activeTab: 'global',
+        charts: {},
+        
+        async init() {
+            await Promise.all([this.fetchMetrics(), this.fetchOrders()]);
+            this.$nextTick(() => setTimeout(() => this.renderAllCharts(), 200));
+        },
+        
+        async fetchMetrics() {
+            try {
+                const res = await fetch(`${API_URL}/api/metrics`);
+                this.metrics = await res.json();
+                this.$nextTick(() => this.renderAllCharts());
+            } catch (e) {
+                console.error('Error fetching metrics:', e);
+            }
+        },
+        
+        async fetchOrders() {
+            try {
+                const res = await fetch(`${API_URL}/api/orders`);
+                this.orders = await res.json();
+            } catch (e) {
+                console.error('Error fetching orders:', e);
+            }
+        },
+        
+        get criticalMachines() {
+            if (!this.metrics?.machines) return [];
+            const cnc = this.metrics.machines.cnc?.filter(m => m.oee < 80) || [];
+            const print3d = this.metrics.machines['3d']?.filter(m => m.oee < 80) || [];
+            return [...cnc, ...print3d];
+        },
+        
+        get criticalOrders() {
+            return this.orders.filter(o => o.oee && o.oee < 80);
+        },
+        
+        renderAllCharts() {
+            if (this.metrics) {
+                this.renderGlobalCharts();
+                this.renderCncCharts();
+                this.render3dCharts();
+            }
+        },
+        
+        renderGlobalCharts() {
+            if (this.metrics) {
+                this.renderOeeComparison();
+                this.renderWasteDistribution();
+                this.renderOrdersStatus();
+            }
+        },
+        
+        renderCncCharts() {
+            if (this.metrics?.machines?.cnc) {
+                const ctx = document.getElementById('cncOeeChart');
+                if (ctx) {
+                    if (this.charts.cncOee) this.charts.cncOee.destroy();
+                    this.charts.cncOee = new Chart(ctx.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: this.metrics.machines.cnc.map(m => m.name),
+                            datasets: [{
+                                label: 'OEE %',
+                                data: this.metrics.machines.cnc.map(m => m.oee),
+                                backgroundColor: this.metrics.machines.cnc.map(m => m.oee >= 85 ? '#3fb950' : m.oee >= 70 ? '#f97316' : '#f85149'),
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: { y: { beginAtZero: true, max: 100, ticks: { color: '#8b949e' }, grid: { color: '#30363d' } }, x: { ticks: { color: '#8b949e' }, grid: { display: false } } },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+                
+                const ctx2 = document.getElementById('cncWasteChart');
+                if (ctx2 && this.metrics.waste?.cnc) {
+                    if (this.charts.cncWaste) this.charts.cncWaste.destroy();
+                    this.charts.cncWaste = new Chart(ctx2.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: this.metrics.waste.cnc.map(w => w.material),
+                            datasets: [{ data: this.metrics.waste.cnc.map(w => w.kg), backgroundColor: ['#f97316', '#3b82f6', '#22c55e', '#eab308'], borderWidth: 0 }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } } }
+                    });
+                }
+            }
+        },
+        
+        render3dCharts() {
+            if (this.metrics?.machines?.['3d']) {
+                const ctx = document.getElementById('3dOeeChart');
+                if (ctx) {
+                    if (this.charts.d3Oee) this.charts.d3Oee.destroy();
+                    this.charts.d3Oee = new Chart(ctx.getContext('2d'), {
+                        type: 'bar',
+                        data: {
+                            labels: this.metrics.machines['3d'].map(m => m.name),
+                            datasets: [{
+                                label: 'OEE %',
+                                data: this.metrics.machines['3d'].map(m => m.oee),
+                                backgroundColor: this.metrics.machines['3d'].map(m => m.oee >= 85 ? '#3fb950' : m.oee >= 70 ? '#f97316' : '#f85149'),
+                                borderRadius: 6
+                            }]
+                        },
+                        options: {
+                            responsive: true,
+                            maintainAspectRatio: false,
+                            scales: { y: { beginAtZero: true, max: 100, ticks: { color: '#8b949e' }, grid: { color: '#30363d' } }, x: { ticks: { color: '#8b949e' }, grid: { display: false } } },
+                            plugins: { legend: { display: false } }
+                        }
+                    });
+                }
+                
+                const ctx2 = document.getElementById('3dWasteChart');
+                if (ctx2 && this.metrics.waste?.['3d']) {
+                    if (this.charts.d3Waste) this.charts.d3Waste.destroy();
+                    this.charts.d3Waste = new Chart(ctx2.getContext('2d'), {
+                        type: 'doughnut',
+                        data: {
+                            labels: this.metrics.waste['3d'].map(w => w.material),
+                            datasets: [{ data: this.metrics.waste['3d'].map(w => w.kg), backgroundColor: ['#3b82f6', '#22c55e', '#eab308', '#ef4444'], borderWidth: 0 }]
+                        },
+                        options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } } }
+                    });
+                }
+            }
+        },
+        
+        renderOeeComparison() {
+            const ctx = document.getElementById('oeeComparisonChart');
+            if (ctx) {
+                if (this.charts.oeeComparison) this.charts.oeeComparison.destroy();
+                this.charts.oeeComparison = new Chart(ctx.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['CNC', 'Impresoras 3D'],
+                        datasets: [{ label: 'OEE %', data: [this.metrics.oee_cnc, this.metrics.oee_3d], backgroundColor: ['#f97316', '#3b82f6'], borderRadius: 6 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true, max: 100, ticks: { color: '#8b949e' }, grid: { color: '#30363d' } }, x: { ticks: { color: '#8b949e' }, grid: { display: false } } }, plugins: { legend: { display: false } } }
+                });
+            }
+        },
+        
+        renderWasteDistribution() {
+            const ctx = document.getElementById('wasteDistributionChart');
+            if (ctx && this.metrics?.waste) {
+                if (this.charts.wasteDistribution) this.charts.wasteDistribution.destroy();
+                const cncWaste = this.metrics.waste.cnc || [];
+                const d3Waste = this.metrics.waste['3d'] || [];
+                const labels = [...cncWaste.map(w => w.material), ...d3Waste.map(w => w.material)];
+                const data = [...cncWaste.map(w => w.kg), ...d3Waste.map(w => w.kg)];
+                this.charts.wasteDistribution = new Chart(ctx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: labels,
+                        datasets: [{ data: data, backgroundColor: ['#f97316', '#3b82f6', '#22c55e', '#eab308', '#ef4444', '#a855f7', '#ec4899', '#14b8a6'], borderWidth: 0 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } } }
+                });
+            }
+        },
+        
+        renderOrdersStatus() {
+            const ctx = document.getElementById('ordersStatusChart');
+            if (ctx && this.metrics?.orders) {
+                if (this.charts.ordersStatus) this.charts.ordersStatus.destroy();
+                this.charts.ordersStatus = new Chart(ctx.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Completadas', 'En Proceso', 'Pendientes'],
+                        datasets: [{ data: [this.metrics.orders.completed, this.metrics.orders.in_progress, this.metrics.orders.pending], backgroundColor: ['#3fb950', '#f97316', '#3b82f6'], borderWidth: 0 }]
+                    },
+                    options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } } }
+                });
+            }
+        }
+    };
+}
+    </script>
+</body>
+</html>

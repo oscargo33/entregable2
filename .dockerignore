@@ -1,0 +1,15 @@
+__pycache__
+*.pyc
+*.pyo
+*.pyd
+.Python
+venv/
+.venv/
+*.egg-info
+.git
+.gitignore
+README.md
+*.md
+.env
+.idea/
+.vscode/

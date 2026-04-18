@@ -1,0 +1,78 @@
+name: UI Quality
+
+on:
+  push:
+    branches: ["main", "master"]
+  pull_request:
+
+jobs:
+  ui-audits:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install
+
+      - name: Install Playwright browser
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium
+
+      - name: Build local Tailwind CSS for templates
+        working-directory: frontend
+        run: npx tailwindcss -i ../dashboard/static/css/tailwind.input.css -o ../dashboard/static/css/tailwind-dashboard.css --minify --content "../dashboard/templates/**/*.html"
+
+      - name: Start backend service
+        run: docker compose up -d backend
+
+      - name: Wait for backend
+        run: |
+          for i in {1..30}; do
+            if curl -fsS http://127.0.0.1:8080/ > /dev/null; then
+              echo "Backend ready"
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Backend did not become ready in time"
+          docker compose logs backend
+          exit 1
+
+      - name: Run contrast audit
+        working-directory: frontend
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: npm run audit:contrast
+
+      - name: Run keyboard audit
+        working-directory: frontend
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: npm run audit:keyboard
+
+      - name: Run visual regression
+        working-directory: frontend
+        env:
+          BASE_URL: http://127.0.0.1:8080
+        run: npm run audit:visual
+
+      - name: Upload visual artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-visual-artifacts
+          path: |
+            frontend/scripts/ui/current
+            frontend/scripts/ui/diff
+
+      - name: Stop services
+        if: always()
+        run: docker compose down

@@ -1,0 +1,913 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gyrkin Dynamics - Producción</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <link rel="stylesheet" href="/static/css/tailwind-dashboard.css">
+    <link rel="stylesheet" href="/static/css/theme.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+</head>
+<body class="bg-base-100 text-base-content" x-data="productionPage()" x-init="init()">
+    
+    <div class="drawer lg:drawer-open">
+        <input id="my-drawer" type="checkbox" class="drawer-toggle" />
+        
+        <div class="drawer-content flex flex-col min-h-screen">
+            <div class="navbar bg-base-200 sticky top-0 z-10">
+                <div class="flex-none">
+                    <label for="my-drawer" class="btn btn-square btn-ghost lg:hidden">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 stroke-current">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </label>
+                </div>
+                <div class="flex-1">
+                    <a class="btn btn-ghost text-xl" href="/">GYRKIN DYNAMICS</a>
+                </div>
+                <div class="flex-none">
+                    <span class="badge badge-success gap-2 p-3">
+                        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+                        EN VIVO
+                    </span>
+                </div>
+            </div>
+
+                <div class="p-4 lg:p-6 flex-1 pb-16">
+                <div class="flex flex-col xl:flex-row xl:justify-between xl:items-end gap-4 mb-6">
+                    <div>
+                        <h2 class="text-2xl font-bold">Producción - Órdenes y Asignaciones</h2>
+                        <p class="text-sm text-base-content/70 mt-1">Panel operativo y ejecutivo para monitoreo de capacidad, backlog y calidad.</p>
+                    </div>
+                    <div class="flex items-center gap-4">
+                        <div class="flex flex-wrap items-end gap-2">
+                            <label class="form-control">
+                                <span class="label-text text-xs">Período</span>
+                                <select class="select select-bordered select-sm min-w-28" x-model="periodMode">
+                                    <option value="month">Mes</option>
+                                    <option value="week">Semana</option>
+                                    <option value="range">Rango</option>
+                                </select>
+                            </label>
+
+                            <template x-if="periodMode === 'month'">
+                                <label class="form-control">
+                                    <span class="label-text text-xs">Mes 2026</span>
+                                    <select class="select select-bordered select-sm min-w-28" x-model="monthValue">
+                                        <option value="1">Enero</option>
+                                        <option value="2">Febrero</option>
+                                        <option value="3">Marzo</option>
+                                        <option value="4">Abril</option>
+                                        <option value="5">Mayo</option>
+                                        <option value="6">Junio</option>
+                                        <option value="7">Julio</option>
+                                        <option value="8">Agosto</option>
+                                        <option value="9">Septiembre</option>
+                                        <option value="10">Octubre</option>
+                                        <option value="11">Noviembre</option>
+                                        <option value="12">Diciembre</option>
+                                    </select>
+                                </label>
+                            </template>
+
+                            <template x-if="periodMode === 'week'">
+                                <label class="form-control">
+                                    <span class="label-text text-xs">Semana</span>
+                                    <input type="week" class="input input-bordered input-sm" x-model="weekValue" />
+                                </label>
+                            </template>
+
+                            <template x-if="periodMode === 'range'">
+                                <div class="flex items-end gap-2">
+                                    <label class="form-control">
+                                        <span class="label-text text-xs">Desde</span>
+                                        <input type="date" class="input input-bordered input-sm" x-model="dateFrom" />
+                                    </label>
+                                    <label class="form-control">
+                                        <span class="label-text text-xs">Hasta</span>
+                                        <input type="date" class="input input-bordered input-sm" x-model="dateTo" />
+                                    </label>
+                                </div>
+                            </template>
+
+                            <button class="btn btn-sm btn-primary" @click="applyPeriod()">Aplicar</button>
+                            <button class="btn btn-sm btn-ghost" @click="setDefaultPeriod()">Q1 2026</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="tabs tabs-boxed bg-base-200 mb-6">
+                    <a class="tab" :class="activeTab === 'overview' ? 'tab-active' : ''" @click="switchTab('overview')">📊 Resumen</a>
+                    <a class="tab" :class="activeTab === 'orders' ? 'tab-active' : ''" @click="switchTab('orders')">📋 Órdenes</a>
+                    <a class="tab" :class="activeTab === 'allocations' ? 'tab-active' : ''" @click="switchTab('allocations')">⚙️ Asignaciones</a>
+                    <a class="tab" :class="activeTab === 'mockups' ? 'tab-active' : ''" @click="switchTab('mockups')">🧪 Mockup</a>
+                </div>
+
+                <div x-show="activeTab === 'overview'" x-cloak>
+                    <div class="mb-6">
+                        <h3 class="text-lg font-semibold">Resumen Ejecutivo</h3>
+                        <p class="text-sm text-base-content/70">Vista C-Level para decisiones de capacidad, cumplimiento y riesgo operativo en el período <span class="font-medium" x-text="overview?.period || 'N/D'"></span>.</p>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-6 gap-4 mb-4">
+                        <div class="card bg-base-200 shadow-lg">
+                            <div class="card-body p-4">
+                                <div class="text-xs uppercase tracking-wide text-base-content/60">Órdenes</div>
+                                <div class="text-3xl font-bold text-info" x-text="executiveTotalOrders"></div>
+                                <div class="text-xs text-base-content/60">Total en período</div>
+                                <progress class="progress progress-info h-1 mt-2" :value="executiveCompletionRate" max="100"></progress>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-lg">
+                            <div class="card-body p-4">
+                                <div class="text-xs uppercase tracking-wide text-base-content/60">Cumplimiento</div>
+                                <div class="text-3xl font-bold text-success" x-text="executiveCompletionRate + '%' "></div>
+                                <div class="text-xs text-base-content/60">Órdenes completadas</div>
+                                <progress class="progress progress-success h-1 mt-2" :value="executiveCompletionRate" max="100"></progress>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-lg">
+                            <div class="card-body p-4">
+                                <div class="text-xs uppercase tracking-wide text-base-content/60">Backlog</div>
+                                <div class="text-3xl font-bold text-warning" x-text="executiveBacklog"></div>
+                                <div class="text-xs text-base-content/60">Pendiente + En proceso</div>
+                                <div class="badge mt-2" :class="executiveBacklog > 80 ? 'badge-error' : executiveBacklog > 40 ? 'badge-warning' : 'badge-success'" x-text="executiveBacklogHealth"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-lg">
+                            <div class="card-body p-4">
+                                <div class="text-xs uppercase tracking-wide text-base-content/60">Material (kg)</div>
+                                <div class="text-3xl font-bold text-info" x-text="executiveMaterialKg"></div>
+                                <div class="text-xs text-base-content/60">Asignado a producción</div>
+                                <div class="text-xs mt-2 text-base-content/70" x-text="'Intensidad: ' + executiveKgPerOrder + ' kg/orden'"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-lg">
+                            <div class="card-body p-4">
+                                <div class="text-xs uppercase tracking-wide text-base-content/60">Desperdicio (kg)</div>
+                                <div class="text-3xl font-bold text-error" x-text="executiveWasteKg"></div>
+                                <div class="text-xs text-base-content/60" x-text="'Tasa ' + executiveWasteRate + '%' "></div>
+                                <div class="text-xs mt-2 text-base-content/70" x-text="'Merma por orden: ' + executiveWastePerOrder + ' kg'"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-lg">
+                            <div class="card-body p-4">
+                                <div class="text-xs uppercase tracking-wide text-base-content/60">Mockup Aprob.</div>
+                                <div class="text-3xl font-bold text-primary" x-text="executiveMockupRate + '%' "></div>
+                                <div class="text-xs text-base-content/60">Nivel de validación</div>
+                                <div class="badge mt-2" :class="executiveMockupRate < 60 ? 'badge-error' : executiveMockupRate < 75 ? 'badge-warning' : 'badge-success'" x-text="executiveMockupHealth"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4 mb-6">
+                        <div class="stat bg-base-200 rounded-box shadow">
+                            <div class="stat-title text-xs">Productividad diaria</div>
+                            <div class="stat-value text-lg text-accent" x-text="executiveDailyThroughput"></div>
+                            <div class="stat-desc">Órdenes por día activo</div>
+                        </div>
+                        <div class="stat bg-base-200 rounded-box shadow">
+                            <div class="stat-title text-xs">Backlog CNC</div>
+                            <div class="stat-value text-lg text-warning" x-text="executiveCncBacklogShare + '%' "></div>
+                            <div class="stat-desc">Participación del atraso</div>
+                        </div>
+                        <div class="stat bg-base-200 rounded-box shadow">
+                            <div class="stat-title text-xs">Backlog 3D</div>
+                            <div class="stat-value text-lg text-info" x-text="executive3dBacklogShare + '%' "></div>
+                            <div class="stat-desc">Participación del atraso</div>
+                        </div>
+                        <div class="stat bg-base-200 rounded-box shadow">
+                            <div class="stat-title text-xs">Rechazo Mockup</div>
+                            <div class="stat-value text-lg text-error" x-text="executiveMockupRejectRate + '%' "></div>
+                            <div class="stat-desc">Riesgo de retrabajo</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-3 gap-4 mb-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Distribución de Estado</h3>
+                                <div class="h-56 relative"><canvas id="executiveOrdersChart" role="img" aria-label="Distribucion de ordenes por estado"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Eficiencia de Material</h3>
+                                <div class="h-56 relative"><canvas id="executiveMaterialChart" role="img" aria-label="Eficiencia de material aprovechado y desperdicio"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Carga Tecnológica</h3>
+                                <div class="h-56 relative"><canvas id="executiveTechnologyChart" role="img" aria-label="Carga de ordenes por tecnologia CNC y 3D"></canvas></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 xl:grid-cols-2 gap-4 mb-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Riesgo Operativo</h3>
+                                <div class="space-y-3 text-sm">
+                                    <div class="flex justify-between">
+                                        <span>Riesgo por desperdicio</span>
+                                        <span class="badge" :class="executiveWasteRate > 6 ? 'badge-error' : executiveWasteRate > 4 ? 'badge-warning' : 'badge-success'" x-text="executiveWasteRate + '%' "></span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Backlog operativo</span>
+                                        <span class="badge" :class="executiveBacklog > 80 ? 'badge-error' : executiveBacklog > 40 ? 'badge-warning' : 'badge-success'" x-text="executiveBacklog"></span>
+                                    </div>
+                                    <div class="flex justify-between">
+                                        <span>Aprobación Mockup</span>
+                                        <span class="badge" :class="executiveMockupRate < 60 ? 'badge-error' : executiveMockupRate < 75 ? 'badge-warning' : 'badge-success'" x-text="executiveMockupRate + '%' "></span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title">Top Órdenes Críticas</h3>
+                                <div class="overflow-x-auto">
+                                    <table class="table table-xs">
+                                        <thead>
+                                            <tr><th>Orden</th><th>Estado</th><th>Ruta</th></tr>
+                                        </thead>
+                                        <tbody>
+                                            <template x-for="order in executiveCriticalOrders" :key="`x-${order.id}`">
+                                                <tr>
+                                                    <td class="font-mono">
+                                                        <a class="link link-hover link-primary" :href="`/orders/${order.id}`" x-text="order.order_number"></a>
+                                                    </td>
+                                                    <td><span class="badge badge-xs" :class="statusBadgeClass(order.status)" x-text="statusLabel(order.status)"></span></td>
+                                                    <td class="text-base-content/70" x-text="getOrderProcessRoute(order)"></td>
+                                                </tr>
+                                            </template>
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'orders'" x-cloak>
+                    <div class="flex gap-4 mb-4">
+                        <select class="select select-bordered" x-model="orderFilter" @change="fetchOrders()">
+                            <option value="all">Todos los estados</option>
+                            <option value="completed">Completadas</option>
+                            <option value="in_progress">En Proceso</option>
+                            <option value="pending">Pendientes</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Órdenes Visibles</div>
+                                <div class="text-2xl font-bold" x-text="orders.length"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">CNC</div>
+                                <div class="text-2xl font-bold text-warning" x-text="ordersCncCount"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Impresión 3D</div>
+                                <div class="text-2xl font-bold text-info" x-text="orders3dCount"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Pendientes</div>
+                                <div class="text-2xl font-bold text-primary" x-text="pendingOrders.length"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th># Orden</th><th>Cliente</th><th>Máquina</th><th>Ruta de Proceso</th><th>Material</th><th>Cantidad</th><th>Piezas</th><th>Estado</th><th>Fecha</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="order in orders" :key="order.id">
+                                    <tr class="hover cursor-pointer" @click="window.location.href = `/orders/${order.id}`">
+                                        <td class="font-mono">
+                                            <a class="link link-hover link-primary" :href="`/orders/${order.id}`" @click.stop>
+                                                <span x-text="order.order_number"></span>
+                                                <span class="block text-[10px] text-base-content/60">Ver detalle</span>
+                                            </a>
+                                        </td>
+                                        <td x-text="order.customer"></td>
+                                        <td><span class="badge badge-sm" :class="machineBadgeClass(order.machine)" x-text="machineLabel(order.machine)"></span></td>
+                                        <td class="text-xs text-base-content/70" x-text="getOrderProcessRoute(order)"></td>
+                                        <td x-text="order.material"></td>
+                                        <td x-text="order.quantity?.toFixed(1)"></td>
+                                        <td x-text="order.pieces?.length || 0"></td>
+                                        <td><span class="badge" :class="statusBadgeClass(order.status)" x-text="statusLabel(order.status)"></span></td>
+                                        <td x-text="order.created_at"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+
+                </div>
+
+                <div x-show="activeTab === 'allocations'" x-cloak>
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Asignaciones</div>
+                                <div class="text-2xl font-bold" x-text="allocations.length"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Material Asignado</div>
+                                <div class="text-2xl font-bold text-warning" x-text="allocationTotalKg.toFixed(1) + ' kg'"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Desperdicio</div>
+                                <div class="text-2xl font-bold text-error" x-text="allocationWasteKg.toFixed(1) + ' kg'"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Costo Desperdicio</div>
+                                <div class="text-2xl font-bold text-error" x-text="'$' + allocationWasteCost.toLocaleString()"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th>Orden</th><th>Pieza</th><th>Cant.</th><th>Máquina</th><th>Material</th><th>Asignado</th><th>Desperdicio</th><th>Costo Desp.</th><th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="alloc in allocations" :key="alloc.id">
+                                    <tr>
+                                        <td class="font-mono" x-text="alloc.order_number"></td>
+                                        <td x-text="alloc.piece_name"></td>
+                                        <td x-text="alloc.quantity"></td>
+                                        <td><span class="badge badge-sm" :class="machineBadgeClass(alloc.machine)" x-text="machineLabel(alloc.machine)"></span></td>
+                                        <td x-text="alloc.material"></td>
+                                        <td x-text="alloc.material_allocated_kg?.toFixed(2) + ' kg'"></td>
+                                        <td class="text-warning" x-text="alloc.waste_kg?.toFixed(2) + ' kg'"></td>
+                                        <td class="text-error" x-text="'$' + alloc.waste_cost?.toLocaleString()"></td>
+                                        <td><span class="badge badge-sm" :class="alloc.status === 'completado' ? 'badge-success' : alloc.status === 'en_proceso' ? 'badge-warning' : 'badge-info'" x-text="alloc.status"></span></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'mockups'" x-cloak>
+                    <div class="flex gap-4 mb-4">
+                        <select class="select select-bordered" x-model="mockupFilter" @change="fetchMockups()">
+                            <option value="all">Todas</option>
+                            <option value="approved">Aprobadas</option>
+                            <option value="rejected">Rechazadas</option>
+                            <option value="pending">Pendientes</option>
+                        </select>
+                    </div>
+
+                    <div class="grid grid-cols-2 lg:grid-cols-4 gap-4 mb-4">
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Total Mockup</div>
+                                <div class="text-2xl font-bold" x-text="mockups.length"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Aprobadas</div>
+                                <div class="text-2xl font-bold text-success" x-text="mockupApprovedCount"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Rechazadas</div>
+                                <div class="text-2xl font-bold text-error" x-text="mockupRejectedCount"></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow">
+                            <div class="card-body p-4">
+                                <div class="text-xs text-base-content/70">Aprobación</div>
+                                <div class="text-2xl font-bold text-info" x-text="mockupApprovalRate + '%'"></div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th>Orden</th><th>Pieza</th><th>Mockup #</th><th>Tipo</th><th>Resultado</th><th>Probador</th><th>Fecha Prueba</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="m in mockups" :key="m.id">
+                                    <tr>
+                                        <td class="font-mono" x-text="m.order_number"></td>
+                                        <td x-text="m.piece_name"></td>
+                                        <td x-text="m.mockup_number"></td>
+                                        <td x-text="m.mockup_type"></td>
+                                        <td><span class="badge" :class="m.test_result === 'aprobado' ? 'badge-success' : m.test_result === 'rechazado' ? 'badge-error' : 'badge-warning'" x-text="m.test_result"></span></td>
+                                        <td x-text="m.tester_name"></td>
+                                        <td x-text="m.tested_at || '--'"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="drawer-side">
+            <label for="my-drawer" class="drawer-overlay"></label>
+            <ul class="menu p-4 w-80 min-h-full bg-base-200 text-base-content">
+                <li class="lg:hidden mb-2">
+                    <label for="my-drawer" class="btn btn-sm btn-ghost justify-start">✕ Cerrar menú</label>
+                </li>
+                <li class="menu-title"><span>Menú</span></li>
+                <li><a href="/">📊 Dashboard</a></li>
+                <li><a href="/machines">⚙️ Máquinas</a></li>
+                <li><a class="active">📈 Producción</a></li>
+            </ul>
+        </div>
+    </div>
+    
+    <div class="fixed bottom-0 left-0 w-full bg-base-200 border-t border-base-300 p-2 text-center z-50">
+        <p class="text-xs text-base-content/60">
+            Nota. Este MVP es una copia del original que no infringe el compliant de Gyrkin Dynamics, propuesta elaborada para proyecto final de la materia de Analitica de Datos de la Maestra MARIA LAURA LEDEZMA LLACA Unitec Online Abril-2026 | Oscar Gonzalez - CEO
+        </p>
+    </div>
+
+    <script>
+const API_URL = 'http://127.0.0.1:8080';
+
+function productionPage() {
+    return {
+        activeTab: 'overview',
+        overview: null,
+        orders: [],
+        allocations: [],
+        mockups: [],
+        orderFilter: 'all',
+        mockupFilter: 'all',
+        charts: {},
+        chartPalette: ['#56B4E9', '#E69F00', '#009E73', '#F0E442', '#0072B2', '#D55E00', '#CC79A7', '#999999'],
+        statusPalette: { good: '#009E73', mid: '#E69F00', pending: '#56B4E9' },
+        periodMode: 'range',
+        monthValue: '3',
+        weekValue: '2026-W13',
+        dateFrom: '2026-01-01',
+        dateTo: '2026-03-31',
+
+        get periodSubtitle() {
+            if (this.periodMode === 'month') return 'Vista mensual';
+            if (this.periodMode === 'week') return 'Vista semanal';
+            return 'Rango personalizado';
+        },
+
+        get periodParams() {
+            const params = new URLSearchParams();
+
+            if (this.periodMode === 'month') {
+                params.set('months', this.monthValue || '3');
+            } else if (this.periodMode === 'week') {
+                const range = this.getWeekDateRange(this.weekValue);
+                if (range) {
+                    params.set('date_from', range.start);
+                    params.set('date_to', range.end);
+                }
+            } else {
+                if (this.dateFrom) params.set('date_from', this.dateFrom);
+                if (this.dateTo) params.set('date_to', this.dateTo);
+            }
+
+            if (!params.has('months') && !params.has('date_from') && !params.has('date_to')) {
+                params.set('months', '1,2,3');
+            }
+
+            params.set('_', Date.now().toString());
+            return params.toString();
+        },
+
+        get pendingOrders() {
+            return this.orders.filter(o => o.status === 'pending');
+        },
+
+        get inProgressOrders() {
+            return this.orders.filter(o => o.status === 'in_progress');
+        },
+
+        get completedOrders() {
+            return this.orders.filter(o => o.status === 'completed');
+        },
+
+        get ordersCncCount() {
+            return this.orders.filter(o => (o.machine || '').startsWith('CNC')).length;
+        },
+
+        get orders3dCount() {
+            return this.orders.filter(o => (o.machine || '').startsWith('3D')).length;
+        },
+
+        get allocationTotalKg() {
+            return this.allocations.reduce((sum, a) => sum + (a.material_allocated_kg || 0), 0);
+        },
+
+        get allocationWasteKg() {
+            return this.allocations.reduce((sum, a) => sum + (a.waste_kg || 0), 0);
+        },
+
+        get allocationWasteCost() {
+            return Math.round(this.allocations.reduce((sum, a) => sum + (a.waste_cost || 0), 0));
+        },
+
+        get mockupApprovedCount() {
+            return this.mockups.filter(m => m.test_result === 'aprobado').length;
+        },
+
+        get mockupRejectedCount() {
+            return this.mockups.filter(m => m.test_result === 'rechazado').length;
+        },
+
+        get mockupApprovalRate() {
+            if (!this.mockups.length) return 0;
+            return ((this.mockupApprovedCount / this.mockups.length) * 100).toFixed(1);
+        },
+
+        get executiveTotalOrders() {
+            return this.overview?.total_orders || 0;
+        },
+
+        get executiveCompleted() {
+            return this.overview?.orders_by_status?.completed || 0;
+        },
+
+        get executiveInProgress() {
+            return this.overview?.orders_by_status?.in_progress || 0;
+        },
+
+        get executivePending() {
+            return this.overview?.orders_by_status?.pending || 0;
+        },
+
+        get executiveCompletionRate() {
+            if (!this.executiveTotalOrders) return 0;
+            return ((this.executiveCompleted / this.executiveTotalOrders) * 100).toFixed(1);
+        },
+
+        get executiveBacklog() {
+            return this.executiveInProgress + this.executivePending;
+        },
+
+        get executiveMaterialKg() {
+            return (this.overview?.material_allocation?.total_allocated_kg || 0).toFixed(1);
+        },
+
+        get executiveWasteKg() {
+            return (this.overview?.material_allocation?.total_waste_kg || 0).toFixed(1);
+        },
+
+        get executiveWasteRate() {
+            return Number(this.overview?.material_allocation?.waste_rate || 0).toFixed(2);
+        },
+
+        get executiveMockupRate() {
+            return Number(this.overview?.mockup_tests?.approval_rate || 0).toFixed(1);
+        },
+
+        get executiveBacklogHealth() {
+            if (this.executiveBacklog > 80) return 'Crítico';
+            if (this.executiveBacklog > 40) return 'Atención';
+            return 'Controlado';
+        },
+
+        get executiveMockupHealth() {
+            if (Number(this.executiveMockupRate) < 60) return 'Alto riesgo';
+            if (Number(this.executiveMockupRate) < 75) return 'Vigilancia';
+            return 'Saludable';
+        },
+
+        get executiveActiveDays() {
+            const uniqueDays = new Set(this.orders.map(o => o.created_at).filter(Boolean));
+            return uniqueDays.size || 1;
+        },
+
+        get executiveDailyThroughput() {
+            if (!this.executiveTotalOrders) return '0.0';
+            return (this.executiveTotalOrders / this.executiveActiveDays).toFixed(1);
+        },
+
+        get executiveKgPerOrder() {
+            if (!this.executiveTotalOrders) return '0.0';
+            const total = Number(this.overview?.material_allocation?.total_allocated_kg || 0);
+            return (total / this.executiveTotalOrders).toFixed(2);
+        },
+
+        get executiveWastePerOrder() {
+            if (!this.executiveTotalOrders) return '0.00';
+            const total = Number(this.overview?.material_allocation?.total_waste_kg || 0);
+            return (total / this.executiveTotalOrders).toFixed(2);
+        },
+
+        get executiveCncBacklogShare() {
+            const backlog = this.orders.filter(o => o.status !== 'completed');
+            if (!backlog.length) return '0.0';
+            const cncBacklog = backlog.filter(o => (o.machine || '').startsWith('CNC')).length;
+            return ((cncBacklog / backlog.length) * 100).toFixed(1);
+        },
+
+        get executive3dBacklogShare() {
+            const backlog = this.orders.filter(o => o.status !== 'completed');
+            if (!backlog.length) return '0.0';
+            const d3Backlog = backlog.filter(o => (o.machine || '').startsWith('3D')).length;
+            return ((d3Backlog / backlog.length) * 100).toFixed(1);
+        },
+
+        get executiveMockupRejectRate() {
+            const approved = Number(this.overview?.mockup_tests?.approved || 0);
+            const rejected = Number(this.overview?.mockup_tests?.rejected || 0);
+            const total = approved + rejected;
+            if (!total) return '0.0';
+            return ((rejected / total) * 100).toFixed(1);
+        },
+
+        get executiveCriticalOrders() {
+            const critical = this.orders.filter(o => o.status !== 'completed');
+            return critical.slice(0, 8);
+        },
+
+        getWeekDateRange(weekValue) {
+            const match = /^(\d{4})-W(\d{2})$/.exec(weekValue || '');
+            if (!match) return null;
+
+            const year = Number(match[1]);
+            const week = Number(match[2]);
+            const simple = new Date(Date.UTC(year, 0, 1 + (week - 1) * 7));
+            const day = simple.getUTCDay();
+            const start = new Date(simple);
+
+            if (day <= 4) {
+                start.setUTCDate(simple.getUTCDate() - day + 1);
+            } else {
+                start.setUTCDate(simple.getUTCDate() + 8 - day);
+            }
+
+            const end = new Date(start);
+            end.setUTCDate(start.getUTCDate() + 6);
+
+            return {
+                start: start.toISOString().slice(0, 10),
+                end: end.toISOString().slice(0, 10)
+            };
+        },
+
+        async setDefaultPeriod() {
+            this.periodMode = 'range';
+            this.dateFrom = '2026-01-01';
+            this.dateTo = '2026-03-31';
+            await this.onPeriodChange();
+        },
+
+        async applyPeriod() {
+            await this.onPeriodChange();
+        },
+
+        async init() {
+            this.applyInitialHashTab();
+            await this.onPeriodChange();
+        },
+
+        applyInitialHashTab() {
+            const hash = (window.location.hash || '').toLowerCase();
+            if (hash.startsWith('#orders')) {
+                this.activeTab = 'orders';
+            } else if (hash.startsWith('#allocations')) {
+                this.activeTab = 'allocations';
+            } else if (hash.startsWith('#mockups')) {
+                this.activeTab = 'mockups';
+            } else if (hash.startsWith('#overview')) {
+                this.activeTab = 'overview';
+            }
+        },
+
+        async onPeriodChange() {
+            await Promise.all([
+                this.fetchOverview(),
+                this.fetchOrders(),
+                this.fetchAllocations(),
+                this.fetchMockups()
+            ]);
+            this.$nextTick(() => setTimeout(() => this.renderOverviewCharts(), 80));
+        },
+
+        async switchTab(tabName) {
+            this.activeTab = tabName;
+            if (tabName === 'orders') {
+                await this.fetchOrders();
+            } else if (tabName === 'allocations') {
+                await this.fetchAllocations();
+            } else if (tabName === 'mockups') {
+                await this.fetchMockups();
+            } else if (tabName === 'overview') {
+                await this.fetchOverview();
+                this.$nextTick(() => setTimeout(() => this.renderOverviewCharts(), 80));
+            }
+        },
+
+        statusLabel(status) {
+            if (status === 'completed') return 'Completada';
+            if (status === 'in_progress') return 'En Proceso';
+            return 'Pendiente';
+        },
+
+        statusBadgeClass(status) {
+            if (status === 'completed') return 'badge-success';
+            if (status === 'in_progress') return 'badge-warning';
+            return 'badge-info';
+        },
+
+        machineBadgeClass(machine) {
+            if ((machine || '').startsWith('CNC')) {
+                return 'badge-warning border border-warning/70 text-base-100 font-semibold';
+            }
+            return 'badge-info border border-info/60 text-white font-semibold';
+        },
+
+        machineLabel(machine) {
+            if (!machine) return 'Sin máquina';
+            if (machine.startsWith('CNC')) return `⚙ ${machine}`;
+            if (machine.startsWith('3D')) return `🖨 ${machine}`;
+            return machine;
+        },
+
+        getOrderProcessRoute(order) {
+            const machine = order.machine || 'sin asignar';
+            if (order.status === 'pending') return `Se programara en ${machine}`;
+            if (order.status === 'in_progress') return `Procesandose en ${machine}`;
+            return `Procesada en ${machine}`;
+        },
+
+        async fetchOverview() {
+            try {
+                const res = await fetch(`${API_URL}/api/production/overview?${this.periodParams}`);
+                if (!res.ok) throw new Error(`overview ${res.status}`);
+                this.overview = await res.json();
+            } catch (e) {
+                console.error('Error overview:', e);
+            }
+        },
+
+        async fetchOrders() {
+            try {
+                const statusParam = this.orderFilter === 'all' ? '' : `&status=${this.orderFilter}`;
+                const url = `${API_URL}/api/production/orders?${this.periodParams}${statusParam}`;
+                const res = await fetch(url);
+                if (!res.ok) throw new Error(`orders ${res.status}`);
+                this.orders = await res.json();
+            } catch (e) {
+                console.error('Error orders:', e);
+            }
+        },
+
+        async fetchAllocations() {
+            try {
+                const res = await fetch(`${API_URL}/api/production/allocations?${this.periodParams}`);
+                if (!res.ok) throw new Error(`allocations ${res.status}`);
+                this.allocations = await res.json();
+            } catch (e) {
+                console.error('Error allocations:', e);
+            }
+        },
+
+        async fetchMockups() {
+            try {
+                const statusParam = this.mockupFilter === 'all' ? '' : `&status=${this.mockupFilter}`;
+                const res = await fetch(`${API_URL}/api/production/mockups?${this.periodParams}${statusParam}`);
+                if (!res.ok) throw new Error(`mockups ${res.status}`);
+                this.mockups = await res.json();
+            } catch (e) {
+                console.error('Error mockups:', e);
+            }
+        },
+
+        renderOverviewCharts() {
+            if (!this.overview) return;
+
+            const data = this.overview.orders_by_status || { completed: 0, in_progress: 0, pending: 0 };
+            const alloc = this.overview.material_allocation || { total_allocated_kg: 0, total_waste_kg: 0, waste_rate: 0 };
+            const cncCount = this.orders.filter(o => (o.machine || '').startsWith('CNC')).length;
+            const d3Count = this.orders.filter(o => (o.machine || '').startsWith('3D')).length;
+
+            const ctxOrders = document.getElementById('executiveOrdersChart');
+            if (ctxOrders) {
+                try { if (this.charts.executiveOrders) this.charts.executiveOrders.destroy(); } catch (e) {}
+                const ordersContext = ctxOrders.getContext('2d');
+                if (!ordersContext) return;
+                this.charts.executiveOrders = new Chart(ordersContext, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Completadas', 'En Proceso', 'Pendientes'],
+                        datasets: [{ data: [data.completed, data.in_progress, data.pending], backgroundColor: [this.statusPalette.good, this.statusPalette.mid, this.statusPalette.pending], borderWidth: 0 }]
+                    },
+                    options: {
+                        animation: false,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { position: 'bottom', labels: { color: '#cfd8e3' } } }
+                    }
+                });
+            }
+
+            const ctxMaterialWaste = document.getElementById('executiveMaterialChart');
+            if (ctxMaterialWaste) {
+                try { if (this.charts.executiveMaterial) this.charts.executiveMaterial.destroy(); } catch (e) {}
+                const materialWasteContext = ctxMaterialWaste.getContext('2d');
+                if (!materialWasteContext) return;
+                const usefulKg = Math.max((alloc.total_allocated_kg || 0) - (alloc.total_waste_kg || 0), 0);
+                this.charts.executiveMaterial = new Chart(materialWasteContext, {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Aprovechado', 'Desperdicio'],
+                        datasets: [{
+                            label: 'Kg',
+                            data: [usefulKg, alloc.total_waste_kg || 0],
+                            backgroundColor: [this.statusPalette.good, this.statusPalette.mid],
+                            borderWidth: 0
+                        }]
+                    },
+                    options: {
+                        animation: false,
+                        maintainAspectRatio: false,
+                        cutout: '62%',
+                        plugins: {
+                            legend: { position: 'bottom', labels: { color: '#cfd8e3' } },
+                            tooltip: {
+                                callbacks: {
+                                    label: function(context) {
+                                        const value = Number(context.parsed || 0).toFixed(1);
+                                        return `${context.label}: ${value} kg`;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                });
+            }
+
+            const ctxTech = document.getElementById('executiveTechnologyChart');
+            if (ctxTech) {
+                try { if (this.charts.executiveTechnology) this.charts.executiveTechnology.destroy(); } catch (e) {}
+                const techContext = ctxTech.getContext('2d');
+                if (!techContext) return;
+                this.charts.executiveTechnology = new Chart(techContext, {
+                    type: 'bar',
+                    data: {
+                        labels: ['CNC', 'Impresión 3D'],
+                        datasets: [{
+                            label: 'Órdenes por tecnología',
+                            data: [cncCount, d3Count],
+                            backgroundColor: [this.statusPalette.mid, this.statusPalette.pending],
+                            borderRadius: 8
+                        }]
+                    },
+                    options: {
+                        animation: false,
+                        maintainAspectRatio: false,
+                        plugins: { legend: { display: false } },
+                        scales: {
+                            y: { ticks: { color: '#cfd8e3' }, grid: { color: '#3b4454' } },
+                            x: { ticks: { color: '#cfd8e3' }, grid: { display: false } }
+                        }
+                    }
+                });
+            }
+        }
+    };
+}
+
+document.addEventListener('alpine:init', () => {
+    Alpine.data('productionPage', productionPage);
+});
+    </script>
+</body>
+</html>

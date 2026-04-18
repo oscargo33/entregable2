@@ -1,0 +1,15 @@
+{
+  "oee_global": 86.5,
+  "machines": [
+    {"name": "CNC-01", "oee": 88},
+    {"name": "CNC-02", "oee": 72},
+    {"name": "3D-Alpha", "oee": 95},
+    {"name": "3D-Beta", "oee": 91}
+  ],
+  "waste": [
+    {"material": "Aluminio 6061", "kg": 5.2},
+    {"material": "Resina Pro", "kg": 2.1},
+    {"material": "Filamento Carbono", "kg": 1.8},
+    {"material": "Acero", "kg": 4.5}
+  ]
+}

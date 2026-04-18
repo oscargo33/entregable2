@@ -1,0 +1,351 @@
+<!DOCTYPE html>
+<html lang="es" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Gyrkin Dynamics - Producción</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet" type="text/css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.x.x/dist/cdn.min.js"></script>
+    <style>[x-cloak] { display: none !important; }</style>
+</head>
+<body class="bg-base-100 text-base-content" x-data="productionPage()" x-init="init()">
+    
+    <div class="drawer lg:drawer-open">
+        <input id="my-drawer" type="checkbox" class="drawer-toggle" />
+        
+        <div class="drawer-content flex flex-col">
+            <div class="navbar bg-base-200">
+                <div class="flex-none">
+                    <label for="my-drawer" class="btn btn-square btn-ghost">
+                        <svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24" class="inline-block w-6 h-6 stroke-current">
+                            <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 6h16M4 12h16M4 18h16"></path>
+                        </svg>
+                    </label>
+                </div>
+                <div class="flex-1">
+                    <a class="btn btn-ghost text-xl" href="/">GYRKIN DYNAMICS</a>
+                </div>
+                <div class="flex-none">
+                    <span class="badge badge-success gap-2 p-3">
+                        <span class="w-2 h-2 rounded-full bg-success animate-pulse"></span>
+                        EN VIVO
+                    </span>
+                </div>
+            </div>
+
+            <div class="p-6">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-bold">Producción - Órdenes y Asignaciones</h2>
+                    <a href="/" class="btn btn-primary btn-sm">← Volver al Dashboard</a>
+                </div>
+
+                <div class="tabs tabs-boxed bg-base-200 mb-6">
+                    <a class="tab" :class="activeTab === 'overview' ? 'tab-active' : ''" @click="activeTab = 'overview'">📊 Resumen</a>
+                    <a class="tab" :class="activeTab === 'orders' ? 'tab-active' : ''" @click="activeTab = 'orders'">📋 Órdenes</a>
+                    <a class="tab" :class="activeTab === 'allocations' ? 'tab-active' : ''" @click="activeTab = 'allocations'">⚙️ Asignaciones</a>
+                    <a class="tab" :class="activeTab === 'mockups' ? 'tab-active' : ''" @click="activeTab = 'mockups'">🧪 Pruebas Mockup</a>
+                </div>
+
+                <div x-show="activeTab === 'overview'" x-cloak>
+                    <div class="stats stats-vertical lg:stats-horizontal shadow mb-6 w-full">
+                        <div class="stat">
+                            <div class="stat-title">Período</div>
+                            <div class="stat-value text-lg" x-text="overview?.period">--</div>
+                            <div class="stat-desc">Ene - Mar 2026</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Total Órdenes</div>
+                            <div class="stat-value text-info" x-text="overview?.total_orders">--</div>
+                            <div class="stat-desc">de Odoo</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Piezas Producc.</div>
+                            <div class="stat-value" x-text="overview?.total_order_pieces">--</div>
+                            <div class="stat-desc">total piezas</div>
+                        </div>
+                        <div class="stat">
+                            <div class="stat-title">Tasa Aprobación</div>
+                            <div class="stat-value text-success" x-text="overview?.mockup_tests?.approval_rate + '%'">--%</div>
+                            <div class="stat-desc">mockups</div>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Estado de Órdenes</h3>
+                                <div class="h-48"><canvas id="ordersStatusChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Pruebas Mockup</h3>
+                                <div class="h-48"><canvas id="mockupChart"></canvas></div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Material Asignado</h3>
+                                <div class="stat-value text-warning" x-text="overview?.material_allocation?.total_allocated_kg?.toFixed(1) + ' kg'">-- kg</div>
+                                <div class="text-sm text-base-content/70">Total asignado</div>
+                            </div>
+                        </div>
+                        <div class="card bg-base-200 shadow-xl">
+                            <div class="card-body">
+                                <h3 class="card-title text-sm">Desperdicio</h3>
+                                <div class="stat-value text-error" x-text="overview?.material_allocation?.total_waste_kg?.toFixed(1) + ' kg'">-- kg</div>
+                                <div class="text-sm text-base-content/70" x-text="'Tasa: ' + overview?.material_allocation?.waste_rate + '%'"></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'orders'" x-cloak>
+                    <div class="flex gap-4 mb-4">
+                        <select class="select select-bordered" x-model="orderFilter" @change="fetchOrders()">
+                            <option value="all">Todos los estados</option>
+                            <option value="completed">Completadas</option>
+                            <option value="in_progress">En Proceso</option>
+                            <option value="pending">Pendientes</option>
+                        </select>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th># Orden</th><th>Cliente</th><th>Máquina</th><th>Material</th><th>Cantidad</th><th>Piezas</th><th>Estado</th><th>Fecha</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="order in orders" :key="order.id">
+                                    <tr class="hover cursor-pointer" @click="selectOrder(order)">
+                                        <td class="font-mono" x-text="order.order_number"></td>
+                                        <td x-text="order.customer"></td>
+                                        <td><span class="badge badge-sm" :class="order.machine?.startsWith('CNC') ? 'badge-warning' : 'badge-info'" x-text="order.machine"></span></td>
+                                        <td x-text="order.material"></td>
+                                        <td x-text="order.quantity?.toFixed(1)"></td>
+                                        <td x-text="order.pieces?.length || 0"></td>
+                                        <td><span class="badge" :class="order.status === 'completed' ? 'badge-success' : order.status === 'in_progress' ? 'badge-warning' : 'badge-info'" x-text="order.status"></span></td>
+                                        <td x-text="order.created_at"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+
+                    <div x-show="selectedOrder" x-cloak class="fixed inset-0 bg-black/50 flex items-center justify-center z-50" @click.self="selectedOrder = null">
+                        <div class="bg-base-100 rounded-lg p-6 w-full max-w-4xl max-h-[90vh] overflow-y-auto">
+                            <div class="flex justify-between items-center mb-4">
+                                <h3 class="text-xl font-bold" x-text="selectedOrder?.order_number"></h3>
+                                <button class="btn btn-sm btn-circle btn-ghost" @click="selectedOrder = null">✕</button>
+                            </div>
+                            <div class="grid grid-cols-2 gap-4 mb-4">
+                                <div><span class="text-base-content/70">Cliente:</span> <span x-text="selectedOrder?.customer"></span></div>
+                                <div><span class="text-base-content/70">Máquina:</span> <span x-text="selectedOrder?.machine"></span></div>
+                                <div><span class="text-base-content/70">Material:</span> <span x-text="selectedOrder?.material"></span></div>
+                                <div><span class="text-base-content/70">Cantidad:</span> <span x-text="selectedOrder?.quantity"></span></div>
+                            </div>
+                            <h4 class="font-bold mb-2">Piezas en la Orden</h4>
+                            <template x-for="piece in selectedOrder?.pieces" :key="piece.piece_name">
+                                <div class="border rounded p-3 mb-2">
+                                    <div class="flex justify-between">
+                                        <span class="font-bold" x-text="piece.piece_name"></span>
+                                        <span>Cantidad: <span x-text="piece.quantity"></span></span>
+                                    </div>
+                                    <div class="text-sm text-base-content/70">
+                                        Material necesario: <span x-text="piece.material_needed_kg + ' kg'"></span>
+                                    </div>
+                                    <template x-for="mockup in piece.mockups">
+                                        <div class="flex items-center gap-2 mt-1">
+                                            <span class="badge badge-sm" :class="mockup.type === 'materiales' ? 'badge-info' : 'badge-warning'" x-text="'Mockup ' + mockup.number + ' (' + mockup.type + ')'"></span>
+                                            <span class="badge badge-sm" :class="mockup.result === 'aprobado' ? 'badge-success' : mockup.result === 'rechazado' ? 'badge-error' : 'badge-warning'" x-text="mockup.result"></span>
+                                        </div>
+                                    </template>
+                                    <div x-show="piece.allocation" class="mt-2 p-2 bg-base-300 rounded text-sm">
+                                        <div class="text-base-content/70">Asignación:</div>
+                                        <div>Máquina: <span x-text="piece.allocation?.machine"></span></div>
+                                        <div>Material: <span x-text="piece.allocation?.material"></span> (<span x-text="piece.allocation?.material_allocated_kg"></span> kg)</div>
+                                        <div class="text-warning">Desperdicio: <span x-text="piece.allocation?.waste_kg"></span> kg</div>
+                                    </div>
+                                </div>
+                            </template>
+                        </div>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'allocations'" x-cloak>
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th>Orden</th><th>Pieza</th><th>Cant.</th><th>Máquina</th><th>Material</th><th>Asignado</th><th>Desperdicio</th><th>Costo Desp.</th><th>Estado</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="alloc in allocations" :key="alloc.id">
+                                    <tr>
+                                        <td class="font-mono" x-text="alloc.order_number"></td>
+                                        <td x-text="alloc.piece_name"></td>
+                                        <td x-text="alloc.quantity"></td>
+                                        <td><span class="badge badge-sm" :class="alloc.machine?.startsWith('CNC') ? 'badge-warning' : 'badge-info'" x-text="alloc.machine"></span></td>
+                                        <td x-text="alloc.material"></td>
+                                        <td x-text="alloc.material_allocated_kg?.toFixed(2) + ' kg'"></td>
+                                        <td class="text-warning" x-text="alloc.waste_kg?.toFixed(2) + ' kg'"></td>
+                                        <td class="text-error" x-text="'$' + alloc.waste_cost?.toLocaleString()"></td>
+                                        <td><span class="badge badge-sm" :class="alloc.status === 'completado' ? 'badge-success' : alloc.status === 'en_proceso' ? 'badge-warning' : 'badge-info'" x-text="alloc.status"></span></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div x-show="activeTab === 'mockups'" x-cloak>
+                    <div class="flex gap-4 mb-4">
+                        <select class="select select-bordered" x-model="mockupFilter" @change="fetchMockups()">
+                            <option value="all">Todas</option>
+                            <option value="approved">Aprobadas</option>
+                            <option value="rejected">Rechazadas</option>
+                            <option value="pending">Pendientes</option>
+                        </select>
+                    </div>
+
+                    <div class="overflow-x-auto">
+                        <table class="table table-zebra">
+                            <thead>
+                                <tr>
+                                    <th>Orden</th><th>Pieza</th><th>Mockup #</th><th>Tipo</th><th>Resultado</th><th>Probador</th><th>Fecha Prueba</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <template x-for="m in mockups" :key="m.id">
+                                    <tr>
+                                        <td class="font-mono" x-text="m.order_number"></td>
+                                        <td x-text="m.piece_name"></td>
+                                        <td x-text="m.mockup_number"></td>
+                                        <td x-text="m.mockup_type"></td>
+                                        <td><span class="badge" :class="m.test_result === 'aprobado' ? 'badge-success' : m.test_result === 'rechazado' ? 'badge-error' : 'badge-warning'" x-text="m.test_result"></span></td>
+                                        <td x-text="m.tester_name"></td>
+                                        <td x-text="m.tested_at || '--'"></td>
+                                    </tr>
+                                </template>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="drawer-side">
+            <label for="my-drawer" class="drawer-overlay"></label>
+            <ul class="menu p-4 w-80 min-h-full bg-base-200 text-base-content">
+                <li class="menu-title"><span>Menú</span></li>
+                <li><a href="/">📊 Dashboard</a></li>
+                <li><a href="/machines">⚙️ Máquinas</a></li>
+                <li><a class="active">📈 Producción</a></li>
+                <li><a>📄 Reportes</a></li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+const API_URL = 'http://127.0.0.1:8080';
+
+function productionPage() {
+    return {
+        activeTab: 'overview',
+        overview: null,
+        orders: [],
+        allocations: [],
+        mockups: [],
+        orderFilter: 'all',
+        mockupFilter: 'all',
+        selectedOrder: null,
+        charts: {},
+        
+        async init() {
+            await this.fetchOverview();
+            this.$nextTick(() => setTimeout(() => this.renderOverviewCharts(), 100));
+        },
+        
+        async fetchOverview() {
+            try {
+                const res = await fetch(`${API_URL}/api/production/overview`);
+                this.overview = await res.json();
+            } catch (e) { console.error(e); }
+        },
+        
+        async fetchOrders() {
+            try {
+                const url = this.orderFilter === 'all' 
+                    ? `${API_URL}/api/production/orders` 
+                    : `${API_URL}/api/production/orders?status=${this.orderFilter}`;
+                const res = await fetch(url);
+                this.orders = await res.json();
+            } catch (e) { console.error(e); }
+        },
+        
+        async fetchAllocations() {
+            try {
+                const res = await fetch(`${API_URL}/api/production/allocations`);
+                this.allocations = await res.json();
+            } catch (e) { console.error(e); }
+        },
+        
+        async fetchMockups() {
+            try {
+                const url = this.mockupFilter === 'all'
+                    ? `${API_URL}/api/production/mockups`
+                    : `${API_URL}/api/production/mockups?status=${this.mockupFilter}`;
+                const res = await fetch(url);
+                this.mockups = await res.json();
+            } catch (e) { console.error(e); }
+        },
+        
+        selectOrder(order) {
+            this.selectedOrder = order;
+        },
+        
+        renderOverviewCharts() {
+            if (!this.overview) return;
+            
+            const ctxOrders = document.getElementById('ordersStatusChart');
+            if (ctxOrders) {
+                if (this.charts.ordersStatus) this.charts.ordersStatus.destroy();
+                const data = this.overview.orders_by_status;
+                this.charts.ordersStatus = new Chart(ctxOrders.getContext('2d'), {
+                    type: 'doughnut',
+                    data: {
+                        labels: ['Completadas', 'En Proceso', 'Pendientes'],
+                        datasets: [{ data: [data.completed, data.in_progress, data.pending], backgroundColor: ['#3fb950', '#f97316', '#3b82f6'], borderWidth: 0 }]
+                    },
+                    options: { plugins: { legend: { position: 'bottom', labels: { color: '#8b949e' } } } }
+                });
+            }
+            
+            const ctxMockup = document.getElementById('mockupChart');
+            if (ctxMockup) {
+                if (this.charts.mockup) this.charts.mockup.destroy();
+                const m = this.overview.mockup_tests;
+                this.charts.mockup = new Chart(ctxMockup.getContext('2d'), {
+                    type: 'bar',
+                    data: {
+                        labels: ['Aprobadas', 'Rechazadas', 'Pendientes'],
+                        datasets: [{ data: [m.approved, m.rejected, m.pending], backgroundColor: ['#3fb950', '#f85149', '#f97316'], borderRadius: 6 }]
+                    },
+                    options: { plugins: { legend: { display: false } }, scales: { y: { ticks: { color: '#8b949e' }, grid: { color: '#30363d' } }, x: { ticks: { color: '#8b949e' }, grid: { display: false } } } }
+                });
+            }
+        }
+    };
+}
+
+document.addEventListener('alpine:init', () => {
+    Alpine.data('productionPage', productionPage);
+});
+    </script>
+</body>
+</html>
