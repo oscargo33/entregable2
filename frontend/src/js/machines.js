@@ -1,4 +1,6 @@
-const API_URL = 'http://127.0.0.1:8080';
+const API_URL = window.location.port === '3001'
+    ? `${window.location.protocol}//${window.location.hostname}:8080`
+    : '';
 
 const MATERIAL_COSTS = {
     "Aluminio 6061": 220,

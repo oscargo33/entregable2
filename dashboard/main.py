@@ -19,10 +19,10 @@ app = FastAPI()
 def get_allowed_origins():
     raw = os.getenv(
         "CORS_ALLOWED_ORIGINS",
-        "http://127.0.0.1:8080,http://localhost:8080,http://127.0.0.1:5173,http://localhost:5173"
+        "*"
     )
     origins = [o.strip() for o in raw.split(",") if o.strip()]
-    return origins or ["http://127.0.0.1:8080", "http://localhost:8080"]
+    return origins or ["*"]
 
 ALLOWED_ORIGINS = get_allowed_origins()
 HAS_WILDCARD_ORIGIN = "*" in ALLOWED_ORIGINS
